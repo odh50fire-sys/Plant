@@ -5178,106 +5178,130 @@
 
       const totalDueTasks = needWaterPlants.length + dueBalconyTasks.length + dueWindTasks.length + dueSprayTasks.length;
 
-      // 2. 4대 활동별(물주기, 통풍, 베란다, 잎닦기)로 다가오는 가장 빠른 다음 일정 계산 (다중 식물 모두 수집)
-      const nextPerAction = {
+      // 2. 4대 활동별(물주기, 통풍, 햇빛채광, 잎닦기) D-Day 미완료 식물 전수 동기화 및 다가오는 일정 완벽 계산
+      const careSummaryPerAction = {
         water: null,
         wind: null,
         balcony: null,
         spray: null
       };
-      const minDaysPerAction = {
-        water: 999999,
-        wind: 999999,
-        balcony: 999999,
-        spray: 999999
-      };
       const daysArr = ['일', '월', '화', '수', '목', '금', '토'];
 
-      plants.forEach(p => {
-        const log = getTodayLog(p.id);
-
-        ['water', 'wind', 'balcony', 'spray'].forEach(act => {
-          const cfg = getCareConfig(p, act);
-          const cycle = cfg.cycle;
-          let remaining = 0;
-          let targetDate = null;
-
-          if (log[act]) {
-            const today = new Date(getTodayStr());
-            targetDate = new Date(today);
-            targetDate.setDate(today.getDate() + cycle);
-            remaining = cycle;
-          } else {
-            remaining = calcDaysUntilCare(p, act);
-            const last = cfg.lastDate ? new Date(cfg.lastDate) : new Date(getTodayStr());
-            targetDate = new Date(last);
-            targetDate.setDate(last.getDate() + cycle);
-          }
-
-          if (remaining < minDaysPerAction[act]) {
-            minDaysPerAction[act] = remaining;
-            const dateStr = `${targetDate.getMonth() + 1}월 ${targetDate.getDate()}일 (${daysArr[targetDate.getDay()]})`;
-            nextPerAction[act] = {
-              plants: [p],
-              act: act,
-              cfg: cfg,
-              days: remaining,
-              dateStr: dateStr
-            };
-          } else if (remaining === minDaysPerAction[act]) {
-            if (nextPerAction[act] && !nextPerAction[act].plants.some(existing => existing.id === p.id)) {
-              nextPerAction[act].plants.push(p);
-            }
-          }
+      ['water', 'wind', 'balcony', 'spray'].forEach(act => {
+        // [A] 오늘 케어가 필요한(D-Day 도래 및 미완료) 식물들 100% 전수 수집 (아래 오늘일지 체크와 동일 기준)
+        const duePlantsForAct = plants.filter(p => {
+          const log = getTodayLog(p.id);
+          return calcDaysUntilCare(p, act) <= 0 && !log[act];
         });
+
+        if (duePlantsForAct.length > 0) {
+          // 오늘 D-Day인 식물이 있는 경우: 해당 식물들 100% 전수 노출 & 오늘 D-Day 뱃지 부여
+          careSummaryPerAction[act] = {
+            isDueToday: true,
+            plants: duePlantsForAct,
+            days: 0,
+            dDayLabel: duePlantsForAct.length > 1 ? `오늘 D-Day! (${duePlantsForAct.length}개)` : '오늘 D-Day!',
+            badgeClass: 'bg-rose-500 text-white font-black animate-bounce shadow-xs',
+            dateStr: '오늘 예정 (D-Day)'
+          };
+        } else {
+          // [B] 오늘 해야 할 식물이 없는 경우 (모두 완료되었거나 미래인 경우):
+          // 앞으로 가장 먼저 다가올 다음 일정(remaining > 0 인 최소값) 탐색
+          let minDays = 999999;
+          let candidatePlants = [];
+          let targetDateStr = '';
+
+          plants.forEach(p => {
+            const log = getTodayLog(p.id);
+            const cfg = getCareConfig(p, act);
+            const cycle = cfg.cycle;
+            let remaining = 0;
+            let targetDate = null;
+
+            if (log[act]) {
+              // 오늘 완료한 경우 다음 주기는 오늘 + cycle
+              const today = new Date(getTodayStr());
+              targetDate = new Date(today);
+              targetDate.setDate(today.getDate() + cycle);
+              remaining = cycle;
+            } else {
+              remaining = Math.max(1, calcDaysUntilCare(p, act));
+              const last = cfg.lastDate ? new Date(cfg.lastDate) : new Date(getTodayStr());
+              targetDate = new Date(last);
+              targetDate.setDate(last.getDate() + cycle);
+            }
+
+            if (remaining < minDays) {
+              minDays = remaining;
+              targetDateStr = `${targetDate.getMonth() + 1}월 ${targetDate.getDate()}일 (${daysArr[targetDate.getDay()]})`;
+              candidatePlants = [p];
+            } else if (remaining === minDays) {
+              if (!candidatePlants.some(existing => existing.id === p.id)) {
+                candidatePlants.push(p);
+              }
+            }
+          });
+
+          if (candidatePlants.length > 0) {
+            const isTomorrow = (minDays === 1);
+            const countBadge = candidatePlants.length > 1 ? ` (${candidatePlants.length}개)` : '';
+            const dDayLabel = isTomorrow ? `내일${countBadge}` : `D-${minDays}${countBadge}`;
+            const badgeClass = isTomorrow ? 'bg-amber-500 text-white' : 'bg-gray-100 text-gray-700';
+
+            careSummaryPerAction[act] = {
+              isDueToday: false,
+              plants: candidatePlants,
+              days: minDays,
+              dDayLabel: dDayLabel,
+              badgeClass: badgeClass,
+              dateStr: targetDateStr
+            };
+          }
+        }
       });
 
-      // 4대 활동별 다음 케어 일정 그리드 HTML 생성 헬퍼 (모든 해당 식물 다 표시)
+      // 4대 활동별 다음 케어 일정 그리드 HTML 생성 헬퍼 (오늘 D-Day 식물 전수 노출 동기화)
       const buildNextCareGridHtml = () => {
         const items = [
-          { key: 'water', label: '물주기', emoji: '🚿', bg: 'bg-blue-50/90', border: 'border-blue-200', text: 'text-blue-900', badge: 'bg-blue-600 text-white' },
-          { key: 'wind', label: '통풍 / 환기', emoji: '🍃', bg: 'bg-emerald-50/90', border: 'border-emerald-200', text: 'text-emerald-950', badge: 'bg-emerald-600 text-white' },
-          { key: 'balcony', label: '햇빛채광', emoji: '☀️', bg: 'bg-amber-50/90', border: 'border-amber-200', text: 'text-amber-950', badge: 'bg-amber-500 text-white' },
-          { key: 'spray', label: '잎 닦기 / 분무', emoji: '💦', bg: 'bg-sky-50/90', border: 'border-sky-200', text: 'text-sky-950', badge: 'bg-sky-600 text-white' }
+          { key: 'water', label: '물주기', emoji: '🚿', bg: 'bg-blue-50/90', border: 'border-blue-200', text: 'text-blue-900', defaultBadge: 'bg-blue-600 text-white' },
+          { key: 'wind', label: '통풍 / 환기', emoji: '🍃', bg: 'bg-emerald-50/90', border: 'border-emerald-200', text: 'text-emerald-950', defaultBadge: 'bg-emerald-600 text-white' },
+          { key: 'balcony', label: '햇빛채광', emoji: '☀️', bg: 'bg-amber-50/90', border: 'border-amber-200', text: 'text-amber-950', defaultBadge: 'bg-amber-500 text-white' },
+          { key: 'spray', label: '잎 닦기 / 분무', emoji: '💦', bg: 'bg-sky-50/90', border: 'border-sky-200', text: 'text-sky-950', defaultBadge: 'bg-sky-600 text-white' }
         ];
 
         let html = `
           <div class="mt-3 pt-2.5 border-t border-gray-200/70">
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-xs font-bold text-gray-700 flex items-center gap-1">
-                <span>🗓️</span> 다음 케어 다가오는 일정 (4대 활동별)
+                <span>🗓️</span> 4대 초록 활동 일정 & D-Day 현황 (오늘일지 체크와 100% 동기화)
               </span>
-              <span class="text-[10px] text-gray-500 font-medium">활동별 빠른 차례 (동일 D-Day 식물 전체 표시)</span>
+              <span class="text-[10px] text-gray-500 font-medium">활동별 D-Day 식물 전수 표시</span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
         `;
 
         items.forEach(item => {
-          const data = nextPerAction[item.key];
+          const data = careSummaryPerAction[item.key];
           if (data && data.plants && data.plants.length > 0) {
-            const isToday = data.days === 0;
-            const isTomorrow = data.days === 1;
-            const countBadge = data.plants.length > 1 ? ` (${data.plants.length}개)` : '';
-            const dDayLabel = isToday ? `오늘 D-Day!${countBadge}` : (isTomorrow ? `내일${countBadge}` : `D-${data.days}${countBadge}`);
-            const badgeClass = isToday ? 'bg-rose-500 text-white animate-bounce' : (isTomorrow ? 'bg-amber-500 text-white' : item.badge);
-
             const plantsText = data.plants.map(p => `[${p.nickname}]`).join(', ');
+            const cardHighlightBorder = data.isDueToday ? 'border-2 border-rose-400 shadow-sm' : item.border;
+            const badgeClass = data.isDueToday ? 'bg-rose-500 text-white font-black animate-bounce' : (data.badgeClass || item.defaultBadge);
 
             html += `
-              <div class="${item.bg} ${item.border} cartoon-border-sm p-2 sm:p-2.5 rounded-xl flex flex-col justify-between text-left shadow-xs">
+              <div class="${item.bg} ${cardHighlightBorder} cartoon-border-sm p-2 sm:p-2.5 rounded-xl flex flex-col justify-between text-left shadow-xs">
                 <div class="flex items-center justify-between gap-1 mb-1">
                   <span class="font-bold text-[11px] sm:text-xs ${item.text} flex items-center gap-0.5 truncate">
                     <span>${item.emoji}</span>${item.label}
                   </span>
                   <span class="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full ${badgeClass} flex-shrink-0">
-                    ${dDayLabel}
+                    ${data.dDayLabel}
                   </span>
                 </div>
                 <div>
                   <p class="font-cartoon text-xs sm:text-sm text-gray-900 font-bold leading-snug break-words">
                     ${plantsText}
                   </p>
-                  <p class="text-[10px] sm:text-[11px] text-gray-500 truncate mt-0.5">
+                  <p class="text-[10px] sm:text-[11px] ${data.isDueToday ? 'text-rose-600 font-bold' : 'text-gray-500'} truncate mt-0.5">
                     ${data.dateStr}
                   </p>
                 </div>
@@ -5298,9 +5322,9 @@
         const namesText = needWaterPlants.map(p => `<strong>[${p.nickname}]</strong>`).join(', ');
         
         const subTasksArr = [];
-        if (dueBalconyTasks.length > 0) subTasksArr.push(`☀️ 채광 [${dueBalconyTasks.map(p=>p.nickname).join(', ')}]`);
-        if (dueWindTasks.length > 0) subTasksArr.push(`🍃 통풍 [${dueWindTasks.map(p=>p.nickname).join(', ')}]`);
-        if (dueSprayTasks.length > 0) subTasksArr.push(`💦 잎닦기 [${dueSprayTasks.map(p=>p.nickname).join(', ')}]`);
+        if (dueBalconyTasks.length > 0) subTasksArr.push(`☀️ 햇빛채광 D-Day [${dueBalconyTasks.map(p=>p.nickname).join(', ')}]`);
+        if (dueWindTasks.length > 0) subTasksArr.push(`🍃 통풍 D-Day [${dueWindTasks.map(p=>p.nickname).join(', ')}]`);
+        if (dueSprayTasks.length > 0) subTasksArr.push(`💦 잎닦기 D-Day [${dueSprayTasks.map(p=>p.nickname).join(', ')}]`);
         const subTasksText = subTasksArr.length > 0 ? ` · 함께 할 케어: ${subTasksArr.join(' · ')}` : '';
 
         container.innerHTML = `
