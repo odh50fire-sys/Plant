@@ -1814,6 +1814,7 @@
       document.getElementById('diaryDate').value = today;
 
       handleWeatherSelectChange(selectedWeatherKey);
+      reconcilePlantCareDatesWithLogs();
       renderHomeCareList();
       renderWaterSchedule();
       renderGarden();
@@ -1824,6 +1825,73 @@
 
       setupDateAutoRefresh();
       startAutoFirebaseSync();
+    }
+
+    // [데이터 완벽 복구 & 동기화 보장 엔진]
+    // careLogs 전체 이력(과거부터 최근까지의 실제 완료 체크 기록)을 스캔하여,
+    // 식물의 최근 케어일(lastWatered, lastBalcony, lastWind, lastSpray)을 실제 마지막 수행일로 자동 복원
+    function reconcilePlantCareDatesWithLogs() {
+      if (!plants || !careLogs) return false;
+      let hasChanges = false;
+
+      const sortedDates = Object.keys(careLogs).sort();
+      const lastActionDates = {};
+
+      plants.forEach(p => {
+        lastActionDates[p.id] = {
+          water: p.lastWatered || null,
+          balcony: p.lastBalcony || null,
+          wind: p.lastWind || null,
+          spray: p.lastSpray || null
+        };
+      });
+
+      sortedDates.forEach(date => {
+        const dayLogs = careLogs[date];
+        if (!dayLogs) return;
+
+        Object.keys(dayLogs).forEach(plantId => {
+          const log = dayLogs[plantId];
+          if (!log || !lastActionDates[plantId]) return;
+
+          if (log.water) lastActionDates[plantId].water = date;
+          if (log.balcony) lastActionDates[plantId].balcony = date;
+          if (log.wind) lastActionDates[plantId].wind = date;
+          if (log.spray) lastActionDates[plantId].spray = date;
+        });
+      });
+
+      plants.forEach(p => {
+        const real = lastActionDates[p.id];
+        if (!real) return;
+
+        if (real.water && (!p.lastWatered || real.water > p.lastWatered)) {
+          p.lastWatered = real.water;
+          hasChanges = true;
+        }
+        if (real.balcony && (!p.lastBalcony || real.balcony > p.lastBalcony)) {
+          p.lastBalcony = real.balcony;
+          hasChanges = true;
+        }
+        if (real.wind && (!p.lastWind || real.wind > p.lastWind)) {
+          p.lastWind = real.wind;
+          hasChanges = true;
+        }
+        if (real.spray && (!p.lastSpray || real.spray > p.lastSpray)) {
+          p.lastSpray = real.spray;
+          hasChanges = true;
+        }
+      });
+
+      if (hasChanges) {
+        console.log('[Planty] 케어 일지(careLogs) 이력을 기반으로 식물 최근 관리일 자동 복구 완료!');
+        saveLocal();
+        if (db && gardenSyncCode && hasReceivedCloudData) {
+          uploadToCloud();
+        }
+      }
+
+      return hasChanges;
     }
 
     function saveLocal() {
@@ -1921,6 +1989,7 @@
                 growthDiary = Array.from(diaryMap.values()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
               }
 
+              reconcilePlantCareDatesWithLogs();
               saveLocal();
 
               renderHomeCareList();
