@@ -2467,7 +2467,9 @@
           sunDuration: '하루 2~3시간 간접광',
           sunDetail: '커튼을 거친 부드러운 햇빛 2~3시간 (오전 일광욕 최고)',
           windDuration: '매일 1~2시간 창문 환기',
-          windDetail: '매일 1~2시간 이상 창문 자연 환기 (또는 서큘레이터 1시간)'
+          windDetail: '매일 1~2시간 이상 창문 자연 환기 (또는 서큘레이터 1시간)',
+          sprayMethod: '부드러운 거즈 닦기',
+          sprayDetail: '젖은 천으로 앞뒷면 먼지를 닦아 숨구멍 청결 유지'
         };
       }
 
@@ -2482,7 +2484,9 @@
           sunDuration: '하루 1~2시간 간접광',
           sunDetail: '은은한 간접 채광 1~2시간 (뜨거운 직사광선 줄기 화상 주의)',
           windDuration: '30분~1시간 환기',
-          windDetail: '가벼운 공기 순환 30분~1시간 (물 준 날은 흙 마름을 위해 2시간 환기)'
+          windDetail: '가벼운 공기 순환 30분~1시간 (물 준 날은 흙 마름을 위해 2시간 환기)',
+          sprayMethod: '먼지만 마른 솔질',
+          sprayDetail: '물 분무 금지(무름병 주의)! 마른 붓이나 부드러운 솔로 먼지만 털기'
         };
       }
 
@@ -2495,7 +2499,9 @@
           sunDuration: '하루 4~6시간 이상',
           sunDetail: '밝은 직사광선/베란다 햇살 4~6시간 이상 (채광 부족 시 웃자람/잎마름)',
           windDuration: '2~4시간 이상 상시',
-          windDetail: '신선한 자연 바람 2~4시간 이상 충분한 통풍 (통풍 부족 시 곰팡이/낙엽)'
+          windDetail: '신선한 자연 바람 2~4시간 이상 충분한 통풍 (통풍 부족 시 곰팡이/낙엽)',
+          sprayMethod: '통풍 전 아침 분무',
+          sprayDetail: '자연 바람 좋은 아침에 가볍게 잎 분무하거나 젖은 거즈로 청결 유지'
         };
       }
 
@@ -2508,7 +2514,9 @@
           sunDuration: '하루 1~2시간 은은한 빛',
           sunDetail: '밝은 실내 산란광 1~2시간 (강한 직사광선은 잎끝이 까맣게 타버려요)',
           windDuration: '매일 1~2시간 부드럽게',
-          windDetail: '매일 1~2시간 실내 부드러운 환기 (차가운 강풍/맞바람 피하기)'
+          windDetail: '매일 1~2시간 실내 부드러운 환기 (차가운 강풍/맞바람 피하기)',
+          sprayMethod: '자주 미세 분무',
+          sprayDetail: '공중 습도 유지를 위해 잎 주변에 하루 1~2회 미세 분무 (잎 마름 방지)'
         };
       }
 
@@ -2519,7 +2527,9 @@
         sunDuration: '하루 2~3시간 간접광',
         sunDetail: '커튼을 거친 부드러운 햇빛 2~3시간 (오전 시간대 일광욕 추천)',
         windDuration: '매일 1~2시간 창문 환기',
-        windDetail: '매일 1~2시간 이상 창문 자연 환기 (또는 서큘레이터 간접 회전 1시간)'
+        windDetail: '매일 1~2시간 이상 창문 자연 환기 (또는 서큘레이터 간접 회전 1시간)',
+        sprayMethod: '부드러운 거즈 닦기',
+        sprayDetail: '잎 앞뒷면 먼지를 젖은 부드러운 천으로 닦아 숨구멍을 활짝 열어주세요'
       };
     }
 
@@ -2887,70 +2897,50 @@
           const cycle = cfg.cycle;
           const advice = evaluatePlantCareByWeather(p, act);
 
-          // ★ [사용자 요청 반영] 활동별 적정 가이드라인 (물주기 정도, 햇빛 시간, 환기 시간)
+          // ★ [사용자 요청 반영] 활동별 적정 가이드라인 (물주는정도, 권장채광시간, 권장환기시간, 잎케어방향)
           let guideBoxHtml = '';
           if (act === 'water') {
             guideBoxHtml = `
-              <div class="mb-2 bg-blue-100/90 text-blue-950 border border-blue-300/80 rounded-xl p-2 text-left shadow-2xs">
-                <div class="flex items-center justify-between gap-1 mb-0.5">
-                  <span class="text-[10px] font-extrabold text-blue-900 flex items-center gap-0.5">
-                    <span>💧</span> 물주는 정도
-                  </span>
-                  <span class="text-[9px] sm:text-[10px] font-black bg-blue-600 text-white px-1.5 py-0.2 rounded-md shadow-2xs flex-shrink-0">
-                    ${plantGuide.waterMethod}
-                  </span>
-                </div>
-                <p class="text-[10px] sm:text-[11px] text-blue-950 font-bold leading-tight break-keep">
-                  ${plantGuide.waterDetail}
-                </p>
+              <div class="mb-2 bg-blue-100/90 text-blue-950 border border-blue-300/80 rounded-xl px-2 py-1.5 flex items-center justify-between gap-1 shadow-2xs text-left" title="${plantGuide.waterDetail}">
+                <span class="text-[10px] sm:text-[11px] font-extrabold text-blue-900 flex items-center gap-0.5 whitespace-nowrap">
+                  <span>💧</span> 물주는정도
+                </span>
+                <span class="text-[9px] sm:text-[10px] font-black bg-blue-600 text-white px-1.5 py-0.2 rounded-md shadow-2xs whitespace-nowrap">
+                  ${plantGuide.waterMethod}
+                </span>
               </div>
             `;
           } else if (act === 'balcony') {
             guideBoxHtml = `
-              <div class="mb-2 bg-amber-100/90 text-amber-950 border border-amber-300/80 rounded-xl p-2 text-left shadow-2xs">
-                <div class="flex items-center justify-between gap-1 mb-0.5">
-                  <span class="text-[10px] font-extrabold text-amber-950 flex items-center gap-0.5">
-                    <span>☀️</span> 권장 채광 시간
-                  </span>
-                  <span class="text-[9px] sm:text-[10px] font-black bg-amber-600 text-white px-1.5 py-0.2 rounded-md shadow-2xs flex-shrink-0">
-                    ${plantGuide.sunDuration}
-                  </span>
-                </div>
-                <p class="text-[10px] sm:text-[11px] text-amber-950 font-bold leading-tight break-keep">
-                  ${plantGuide.sunDetail}
-                </p>
+              <div class="mb-2 bg-amber-100/90 text-amber-950 border border-amber-300/80 rounded-xl px-2 py-1.5 flex items-center justify-between gap-1 shadow-2xs text-left" title="${plantGuide.sunDetail}">
+                <span class="text-[10px] sm:text-[11px] font-extrabold text-amber-950 flex items-center gap-0.5 whitespace-nowrap">
+                  <span>☀️</span> 권장채광시간
+                </span>
+                <span class="text-[9px] sm:text-[10px] font-black bg-amber-600 text-white px-1.5 py-0.2 rounded-md shadow-2xs whitespace-nowrap">
+                  ${plantGuide.sunDuration}
+                </span>
               </div>
             `;
           } else if (act === 'wind') {
             guideBoxHtml = `
-              <div class="mb-2 bg-emerald-100/90 text-emerald-950 border border-emerald-300/80 rounded-xl p-2 text-left shadow-2xs">
-                <div class="flex items-center justify-between gap-1 mb-0.5">
-                  <span class="text-[10px] font-extrabold text-emerald-950 flex items-center gap-0.5">
-                    <span>🍃</span> 권장 환기 시간
-                  </span>
-                  <span class="text-[9px] sm:text-[10px] font-black bg-emerald-700 text-white px-1.5 py-0.2 rounded-md shadow-2xs flex-shrink-0">
-                    ${plantGuide.windDuration}
-                  </span>
-                </div>
-                <p class="text-[10px] sm:text-[11px] text-emerald-950 font-bold leading-tight break-keep">
-                  ${plantGuide.windDetail}
-                </p>
+              <div class="mb-2 bg-emerald-100/90 text-emerald-950 border border-emerald-300/80 rounded-xl px-2 py-1.5 flex items-center justify-between gap-1 shadow-2xs text-left" title="${plantGuide.windDetail}">
+                <span class="text-[10px] sm:text-[11px] font-extrabold text-emerald-950 flex items-center gap-0.5 whitespace-nowrap">
+                  <span>🍃</span> 권장환기시간
+                </span>
+                <span class="text-[9px] sm:text-[10px] font-black bg-emerald-700 text-white px-1.5 py-0.2 rounded-md shadow-2xs whitespace-nowrap">
+                  ${plantGuide.windDuration}
+                </span>
               </div>
             `;
           } else if (act === 'spray') {
             guideBoxHtml = `
-              <div class="mb-2 bg-sky-100/90 text-sky-950 border border-sky-300/80 rounded-xl p-2 text-left shadow-2xs">
-                <div class="flex items-center justify-between gap-1 mb-0.5">
-                  <span class="text-[10px] font-extrabold text-sky-950 flex items-center gap-0.5">
-                    <span>💦</span> 잎 케어 방법
-                  </span>
-                  <span class="text-[9px] sm:text-[10px] font-black bg-sky-600 text-white px-1.5 py-0.2 rounded-md shadow-2xs flex-shrink-0">
-                    부드러운 거즈 / 분무
-                  </span>
-                </div>
-                <p class="text-[10px] sm:text-[11px] text-sky-950 font-bold leading-tight break-keep">
-                  잎 앞뒷면 먼지를 젖은 천으로 부드럽게 닦아 숨구멍을 활짝 열어주세요
-                </p>
+              <div class="mb-2 bg-sky-100/90 text-sky-950 border border-sky-300/80 rounded-xl px-2 py-1.5 flex items-center justify-between gap-1 shadow-2xs text-left" title="${plantGuide.sprayDetail}">
+                <span class="text-[10px] sm:text-[11px] font-extrabold text-sky-950 flex items-center gap-0.5 whitespace-nowrap">
+                  <span>💦</span> 잎케어방향
+                </span>
+                <span class="text-[9px] sm:text-[10px] font-black bg-sky-600 text-white px-1.5 py-0.2 rounded-md shadow-2xs whitespace-nowrap">
+                  ${plantGuide.sprayMethod}
+                </span>
               </div>
             `;
           }
@@ -3132,8 +3122,14 @@
                     <span>·</span>
                     <span>입양: ${p.adoptDate || '2026-10-23'}</span>
                     <span class="hidden sm:inline">·</span>
-                    <span class="text-[11px] sm:text-xs bg-emerald-50 text-emerald-900 font-bold px-2 py-0.5 rounded-md cartoon-border-sm">
-                      💧 ${plantGuide.waterMethod} · ☀️ 채광 ${plantGuide.sunDuration} · 🍃 환기 ${plantGuide.windDuration}
+                    <span class="text-[11px] sm:text-xs bg-emerald-50 text-emerald-900 font-bold px-2 py-0.5 rounded-md cartoon-border-sm flex items-center gap-1.5 flex-wrap">
+                      <span>💧 ${plantGuide.waterMethod}</span>
+                      <span>·</span>
+                      <span>☀️ 채광 ${plantGuide.sunDuration}</span>
+                      <span>·</span>
+                      <span>🍃 환기 ${plantGuide.windDuration}</span>
+                      <span>·</span>
+                      <span>💦 잎 ${plantGuide.sprayMethod}</span>
                     </span>
                   </p>
                 </div>
@@ -3145,8 +3141,81 @@
               </div>
             </div>
 
-            <!-- 4대 초록 활동 통합 D-Day & 체크 그리드 (한눈에 파악) -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 mb-3.5">
+            <!-- ★ [사용자 요청 100% 반영] 웹/앱/데스크톱 가로형 4대 케어 기준 패널 (가로 4열 배치) -->
+            <div class="mb-3.5 bg-gradient-to-r from-emerald-50/70 via-blue-50/50 to-amber-50/60 border border-emerald-200/80 rounded-2xl p-2.5 sm:p-3 shadow-2xs">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-[11px] sm:text-xs font-black text-emerald-950 flex items-center gap-1">
+                  <span>🌿</span> ${p.nickname} 맞춤 케어 기준
+                </span>
+                <span class="text-[10px] text-emerald-800 font-bold hidden sm:inline">
+                  품종별 최적 환경 가이드
+                </span>
+              </div>
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                <!-- 1. 물주는정도 -->
+                <div class="bg-white/95 rounded-xl p-2 border border-blue-200/90 shadow-2xs text-left flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-1 mb-1">
+                    <span class="text-[10px] sm:text-[11px] font-extrabold text-blue-900 flex items-center gap-0.5 whitespace-nowrap">
+                      <span>💧</span> 물주는정도
+                    </span>
+                    <span class="text-[9px] sm:text-[10px] font-black bg-blue-600 text-white px-1.5 py-0.2 rounded shadow-2xs whitespace-nowrap">
+                      ${plantGuide.waterMethod}
+                    </span>
+                  </div>
+                  <p class="text-[10px] text-gray-700 font-medium leading-tight break-keep">
+                    ${plantGuide.waterDetail}
+                  </p>
+                </div>
+
+                <!-- 2. 권장채광시간 -->
+                <div class="bg-white/95 rounded-xl p-2 border border-amber-200/90 shadow-2xs text-left flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-1 mb-1">
+                    <span class="text-[10px] sm:text-[11px] font-extrabold text-amber-950 flex items-center gap-0.5 whitespace-nowrap">
+                      <span>☀️</span> 권장채광시간
+                    </span>
+                    <span class="text-[9px] sm:text-[10px] font-black bg-amber-600 text-white px-1.5 py-0.2 rounded shadow-2xs whitespace-nowrap">
+                      ${plantGuide.sunDuration}
+                    </span>
+                  </div>
+                  <p class="text-[10px] text-gray-700 font-medium leading-tight break-keep">
+                    ${plantGuide.sunDetail}
+                  </p>
+                </div>
+
+                <!-- 3. 권장환기시간 -->
+                <div class="bg-white/95 rounded-xl p-2 border border-emerald-200/90 shadow-2xs text-left flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-1 mb-1">
+                    <span class="text-[10px] sm:text-[11px] font-extrabold text-emerald-950 flex items-center gap-0.5 whitespace-nowrap">
+                      <span>🍃</span> 권장환기시간
+                    </span>
+                    <span class="text-[9px] sm:text-[10px] font-black bg-emerald-700 text-white px-1.5 py-0.2 rounded shadow-2xs whitespace-nowrap">
+                      ${plantGuide.windDuration}
+                    </span>
+                  </div>
+                  <p class="text-[10px] text-gray-700 font-medium leading-tight break-keep">
+                    ${plantGuide.windDetail}
+                  </p>
+                </div>
+
+                <!-- 4. 잎케어방향 (일케어방향) -->
+                <div class="bg-white/95 rounded-xl p-2 border border-sky-200/90 shadow-2xs text-left flex flex-col justify-between">
+                  <div class="flex items-center justify-between gap-1 mb-1">
+                    <span class="text-[10px] sm:text-[11px] font-extrabold text-sky-950 flex items-center gap-0.5 whitespace-nowrap">
+                      <span>💦</span> 잎케어방향
+                    </span>
+                    <span class="text-[9px] sm:text-[10px] font-black bg-sky-600 text-white px-1.5 py-0.2 rounded shadow-2xs whitespace-nowrap">
+                      ${plantGuide.sprayMethod}
+                    </span>
+                  </div>
+                  <p class="text-[10px] text-sky-950 font-medium leading-tight break-keep">
+                    ${plantGuide.sprayDetail}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4대 초록 활동 통합 D-Day & 체크 그리드 (웹/데스크톱 가로 4열 배치) -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3 mb-3.5">
               ${renderActionCard('water')}
               ${renderActionCard('balcony')}
               ${renderActionCard('wind')}
