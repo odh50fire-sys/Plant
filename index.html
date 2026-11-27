@@ -738,7 +738,7 @@
           <p class="text-[11px] text-gray-600 mt-1">※ 모바일폰과 PC에서 이 코드가 서로 같으면 실시간으로 함께 갱신됩니다.</p>
         </div>
 
-        <div class="p-3 bg-green-50 rounded-xl cartoon-border-sm text-xs text-green-900 space-y-1">
+        <div id="syncStatusBox" class="p-3 bg-green-50 rounded-xl cartoon-border-sm text-xs text-green-900 space-y-1">
           <p class="font-bold">🟢 Firebase 연동 정상 작동 중</p>
           <p class="text-gray-600">프로젝트: <b>planty-garden</b></p>
           <p class="text-gray-500">PC와 모바일 양쪽에서 물주기/등록 시 0.5초 만에 상호 자동 반영됩니다.</p>
@@ -1862,16 +1862,65 @@
         const docRef = db.collection('planty_gardens').doc(gardenSyncCode);
 
         syncUnsubscribe = docRef.onSnapshot(doc => {
+          updateSyncStatusUi('connected');
           if (doc.exists) {
             const data = doc.data();
             if (data) {
               isRemoteUpdate = true;
               hasReceivedCloudData = true;
-              if (Array.isArray(data.plants) && data.plants.length > 0) {
-                plants = data.plants;
+
+              // [데이터 유실 방지 스마트 병합: 로컬 최신 데이터 우선 보호]
+              let hasLocalNewData = false;
+
+              // 1. 식물 목록 지능형 병합 (ID 기준)
+              if (Array.isArray(data.plants)) {
+                const cloudPlantMap = new Map(data.plants.map(p => [p.id, p]));
+                const mergedPlants = [...data.plants];
+                
+                // 로컬에만 있는 새 식물이 있다면 유지
+                plants.forEach(localP => {
+                  if (!cloudPlantMap.has(localP.id)) {
+                    mergedPlants.push(localP);
+                    hasLocalNewData = true;
+                  }
+                });
+
+                // 로컬 식물이 클라우드보다 많으면 로컬 우선
+                if (plants.length > data.plants.length) {
+                  hasLocalNewData = true;
+                  plants = mergedPlants;
+                } else if (data.plants.length > 0) {
+                  plants = mergedPlants;
+                }
               }
-              if (data.careLogs) careLogs = data.careLogs;
-              if (data.growthDiary) growthDiary = data.growthDiary;
+
+              // 2. 케어 일지(careLogs) 날짜별 깊은 병합 (어느 한쪽의 체크도 유실 방지)
+              if (data.careLogs) {
+                const mergedLogs = { ...data.careLogs };
+                Object.keys(careLogs).forEach(dateKey => {
+                  if (!mergedLogs[dateKey]) {
+                    mergedLogs[dateKey] = careLogs[dateKey];
+                    hasLocalNewData = true;
+                  } else {
+                    mergedLogs[dateKey] = { ...mergedLogs[dateKey], ...careLogs[dateKey] };
+                  }
+                });
+                careLogs = mergedLogs;
+              }
+
+              // 3. 성장 다이어리(growthDiary) ID 기준 병합
+              if (Array.isArray(data.growthDiary)) {
+                const diaryMap = new Map();
+                data.growthDiary.forEach(d => diaryMap.set(d.id, d));
+                growthDiary.forEach(d => {
+                  if (!diaryMap.has(d.id)) {
+                    hasLocalNewData = true;
+                  }
+                  diaryMap.set(d.id, d);
+                });
+                growthDiary = Array.from(diaryMap.values()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+              }
+
               saveLocal();
 
               renderHomeCareList();
@@ -1879,7 +1928,14 @@
               renderGarden();
               renderGlobalTimeline();
               updateMoodBubble();
-              setTimeout(() => { isRemoteUpdate = false; }, 300);
+
+              setTimeout(() => { 
+                isRemoteUpdate = false; 
+                // 로컬에 더 새로운 데이터가 있었다면 클라우드로 통합본 자동 업로드
+                if (hasLocalNewData) {
+                  uploadToCloud();
+                }
+              }, 400);
             }
           } else {
             hasReceivedCloudData = true;
@@ -1887,7 +1943,13 @@
           }
         }, err => {
           console.error("Firebase Snapshot Error:", err);
-          updateSyncBadge(false, '동기화 연결대기');
+          if (err && (err.code === 'permission-denied' || (err.message && err.message.includes('insufficient permissions')))) {
+            updateSyncBadge(false, '보안규칙 만료');
+            updateSyncStatusUi('permission_denied', err);
+          } else {
+            updateSyncBadge(false, '동기화 연결대기');
+            updateSyncStatusUi('error', err);
+          }
         });
       } catch (err) {
         console.error("Firebase Init Error:", err);
@@ -2030,6 +2092,60 @@
       startAutoFirebaseSync();
       closeModal('syncModal');
       alert(`🔑 정원 코드가 [${newCode}]로 변경 및 동기화되었습니다!`);
+    }
+
+        function updateSyncStatusUi(status, err) {
+      const box = document.getElementById('syncStatusBox');
+      if (!box) return;
+
+      if (status === 'connected') {
+        box.className = "p-3 bg-green-50 rounded-xl cartoon-border-sm text-xs text-green-900 space-y-1";
+        box.innerHTML = `
+          <p class="font-bold flex items-center gap-1.5 text-emerald-950">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>
+            🟢 Firebase 클라우드 정상 연동 중
+          </p>
+          <p class="text-gray-700">프로젝트: <b>planty-garden</b> (코드: <b>${gardenSyncCode}</b>)</p>
+          <p class="text-gray-500 text-[11px]">PC 윈도우 프로그램과 웹/모바일 브라우저 간 데이터가 실시간으로 안전하게 자동 동기화됩니다.</p>
+        `;
+      } else if (status === 'permission_denied') {
+        box.className = "p-3 bg-rose-50 border-2 border-rose-400 rounded-xl text-xs text-rose-950 space-y-2 shadow-xs";
+        box.innerHTML = `
+          <div class="flex items-center gap-1.5 font-bold text-rose-900 text-sm">
+            <span>🚨</span> Firebase 동기화 권한 거부 (보안 규칙 만료)
+          </div>
+          <p class="text-rose-900 leading-relaxed font-medium">
+            Firebase Firestore의 30일 테스트 모드 규칙이 만료되어 읽기/쓰기가 차단되었습니다.<br/>
+            이로 인해 현재 윈도우 프로그램과 웹페이지 간 동기화가 대기 상태에 있습니다.
+          </p>
+          <div class="bg-white/90 p-2.5 rounded-xl border border-rose-200 text-[11px] space-y-1">
+            <p class="font-bold text-gray-800">💡 [해결 방법 - 1분 소요]:</p>
+            <ol class="list-decimal pl-4 space-y-0.5 text-gray-700">
+              <li>Firebase 콘솔 &gt; <b>Firestore Database</b> &gt; <b>규칙(Rules)</b> 탭 접속</li>
+              <li>규칙 내용을 <code class="bg-rose-100 text-rose-900 px-1 py-0.5 rounded font-bold">allow read, write: if true;</code> 로 수정 후 <b>[게시]</b> 클릭</li>
+            </ol>
+          </div>
+          <div class="pt-1 flex items-center justify-between gap-2">
+            <a href="https://console.firebase.google.com/project/planty-garden/firestore/rules" target="_blank" class="cartoon-btn bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 shadow-sm">
+              <span>🔗</span> Firebase 콘솔 규칙 페이지 열기
+            </a>
+            <button onclick="startAutoFirebaseSync()" class="cartoon-btn bg-white hover:bg-rose-100 text-rose-900 border border-rose-300 font-bold px-2.5 py-1.5 rounded-xl text-xs">
+              🔄 규칙 갱신 후 재연결
+            </button>
+          </div>
+        `;
+      } else {
+        box.className = "p-3 bg-amber-50 rounded-xl cartoon-border-sm text-xs text-amber-950 space-y-1";
+        box.innerHTML = `
+          <p class="font-bold text-amber-900 flex items-center gap-1">
+            <span>⚠️</span> 동기화 연결 대기 중 (네트워크 확인)
+          </p>
+          <p class="text-gray-700 text-[11px]">네트워크 상태를 확인하고 있습니다. 연결이 복원되면 자동으로 동기화됩니다.</p>
+          <button onclick="startAutoFirebaseSync()" class="mt-1 text-xs text-emerald-800 font-bold underline cursor-pointer">
+            지금 다시 연결 시도
+          </button>
+        `;
+      }
     }
 
     function updateSyncBadge(isConnected, text) {
